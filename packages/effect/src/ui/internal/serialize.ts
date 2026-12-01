@@ -233,7 +233,7 @@ export const encodeProps = (
   )
 
 const ignore = () => {}
-const mute: services.ServerSink = {
+export const mute: services.ServerSink = {
   text: ignore,
   open: ignore,
   close: ignore,
