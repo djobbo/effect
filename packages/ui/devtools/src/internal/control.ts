@@ -17,7 +17,9 @@ export const isChoices = Schema.is(
 
 export const Request = Schema.Union([
   Schema.TaggedStruct("Show", { session: Schema.String, seq: Schema.Number }),
-  Schema.TaggedStruct("Resume", {}),
+  Schema.TaggedStruct("Resume", {
+    session: Schema.optionalKey(Schema.String)
+  }),
   Schema.TaggedStruct("SetRecording", {
     rule: Rule,
     recording: Schema.Boolean

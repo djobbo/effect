@@ -282,15 +282,16 @@ export const make = (options: Options) => {
       if (request._tag === "Dispatch" && !options.dispatch) {
         return HttpServerResponse.text("Dispatch is off", { status: 403 })
       }
-      if (!("session" in request)) {
+      const session = "session" in request ? request.session : undefined
+      if (session === undefined) {
         return HttpServerResponse.text("This request needs a session", {
           status: 400
         })
       }
-      const page = server.pageOf(request.session)
+      const page = server.pageOf(session)
       if (page === undefined) {
         return HttpServerResponse.text(
-          "No controller for session " + request.session,
+          "No controller for session " + session,
           { status: 409 }
         )
       }
