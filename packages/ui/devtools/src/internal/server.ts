@@ -242,6 +242,10 @@ export const make = (options: Options) => {
       const writer = yield* socket.writer
       const pull = yield* Socket.readerString(socket)
       const outbox = yield* Queue.unbounded<string>()
+      // Join before replaying, so a frame that arrives during the replay is
+      // queued after it instead of being lost between the replay and the join.
+      watchers.add(outbox)
+      yield* Effect.addFinalizer(() => Effect.sync(() => watchers.delete(outbox)))
       Queue.offerUnsafe(outbox, held())
       for (const session of inspector.sessions()) {
         const started = meta.get(session.id)?.started
@@ -253,8 +257,6 @@ export const make = (options: Options) => {
           Queue.offerUnsafe(outbox, JSON.stringify(frame))
         }
       }
-      watchers.add(outbox)
-      yield* Effect.addFinalizer(() => Effect.sync(() => watchers.delete(outbox)))
       return yield* Effect.raceFirst(
         Effect.forever(Effect.flatMap(Queue.take(outbox), writer.write)),
         Effect.forever(pull)
