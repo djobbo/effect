@@ -757,6 +757,18 @@ export interface Root<out Model, in Msg, in Props = never> {
   /** Gives the root new props without remounting, as a parent does a child. */
   readonly setProps: (props: Props) => void
   /**
+   * Encodes the current Model of every instance, the way `prerender` does.
+   *
+   * **Details**
+   *
+   * Pass the result back to `mount` as `state` to resume the same tree in a
+   * later process. Instances whose Model or query Schemas hold a
+   * `Schema.Redacted`, and instances a provided Layer kept off the server,
+   * are deferred and built fresh. A path whose state does not decode is
+   * built fresh too, so the state must come from the same build.
+   */
+  readonly snapshot: Effect.Effect<State>
+  /**
    * Completes once every instance has adopted the server's nodes, at once
    * without hydration. Head sync and the router's announcements start with
    * the commit of the flush that finished adoption, which may still be
@@ -976,6 +988,8 @@ export const mount: <
     readonly query?: QueryOptions | undefined
     readonly head?: boolean | undefined
     readonly onEmit?: ((event: Events) => void) | undefined
+    /** State from `Root.snapshot` or `prerender` to resume the tree from. */
+    readonly state?: State | undefined
   }
 ) => Effect.Effect<
   Root<Model, Msg, Props>,
