@@ -9,6 +9,12 @@
  * @stability experimental
  * @since 4.2.0
  */
+export * as Control from "./Control.ts"
+
+/**
+ * @stability experimental
+ * @since 4.2.0
+ */
 export * as DevTools from "./DevTools.ts"
 
 /**
