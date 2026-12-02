@@ -425,7 +425,7 @@ export const layerConfig = (
  */
 export const layer = (
   config: D1ClientConfig
-): Layer.Layer<D1Client | Client.SqlClient, Config.ConfigError> =>
+): Layer.Layer<D1Client | Client.SqlClient> =>
   Layer.effectContext(
     Effect.map(make(config), (client) =>
       Context.make(D1Client, client).pipe(
