@@ -21,7 +21,7 @@ import * as domHost from "./domHost.ts"
 import * as Executor from "./executor.ts"
 import { inline } from "./fork.ts"
 import * as heads from "./heads.ts"
-import type * as hydrateRun from "./hydrateRun.ts"
+import * as hydrateRun from "./hydrateRun.ts"
 import * as Kernel from "./kernel.ts"
 import * as lazy from "./lazy.ts"
 import * as messageLog from "./messageLog.ts"
@@ -318,6 +318,7 @@ interface Options {
     ) => View.Content<never, any>)
     | undefined
   readonly hydrate?: hydrateRun.Hydrating | undefined
+  readonly state?: Renderer.State | undefined
   readonly hot?: HotSession | undefined
   readonly query?: Renderer.QueryOptions | undefined
   readonly head?: boolean | undefined
@@ -432,7 +433,10 @@ const mountCore = (
   never,
   Scope.Scope
 > => {
-  const path = rootPath(component, options?.key)
+  const resolved = options?.state === undefined || options.hydrate !== undefined
+    ? options
+    : { ...options, hydrate: hydrateRun.hydrating(options.state) }
+  const path = rootPath(component, resolved?.key)
   const go = (decoded?: Exit.Exit<Decoded, unknown>) =>
     Effect.uninterruptible(
       Effect.contextWith((ctx: Context.Context<Scope.Scope>) => {
@@ -462,7 +466,7 @@ const mountCore = (
             props,
             container,
             ctx,
-            options,
+            resolved,
             hostOf(ctx),
             undefined,
             decoded && [path, decoded]
@@ -478,7 +482,7 @@ const mountCore = (
           : Effect.succeed(made.root)
       })
     )
-  const hydrate = options?.hydrate
+  const hydrate = resolved?.hydrate
   return hydrate === undefined
     ? go(undefined)
     : hydrate.decode(component as unknown as Kernel.Runnable, path, go)
@@ -803,6 +807,15 @@ const start = (
     model: () => instance.failure === undefined ? instance.model : undefined,
     send: (message: unknown) => recording.step(() => mounted.send(message)),
     setProps: (props: unknown) => recording.step(() => mounted.setProps(props)),
+    snapshot: Effect.suspend(() =>
+      serialize.write(
+        serialize.snapshot(instance, new Set<Kernel.Instance>(), undefined),
+        undefined,
+        ctx,
+        false,
+        serialize.mute
+      )
+    ),
     find: (born: number) => findIn(instance, born, recording.numberOf) as Instance | undefined,
     numberOf: recording.numberOf as unknown as Root["numberOf"],
     dispatch: (inst: Instance, message: unknown) =>

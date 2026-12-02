@@ -242,6 +242,10 @@ export const make = (options: Options) => {
       const writer = yield* socket.writer
       const pull = yield* Socket.readerString(socket)
       const outbox = yield* Queue.unbounded<string>()
+      // Join before replaying, so a frame that arrives during the replay is
+      // queued after it instead of being lost between the replay and the join.
+      watchers.add(outbox)
+      yield* Effect.addFinalizer(() => Effect.sync(() => watchers.delete(outbox)))
       Queue.offerUnsafe(outbox, held())
       for (const session of inspector.sessions()) {
         const started = meta.get(session.id)?.started
@@ -253,8 +257,6 @@ export const make = (options: Options) => {
           Queue.offerUnsafe(outbox, JSON.stringify(frame))
         }
       }
-      watchers.add(outbox)
-      yield* Effect.addFinalizer(() => Effect.sync(() => watchers.delete(outbox)))
       return yield* Effect.raceFirst(
         Effect.forever(Effect.flatMap(Queue.take(outbox), writer.write)),
         Effect.forever(pull)
@@ -272,5 +274,36 @@ export const make = (options: Options) => {
     until,
     within: Math.round(timeout * 0.8)
   }
-  return { server, routes: Layer.mergeAll(log, control, watch) }
+  const rpc = HttpRouter.add(
+    "POST",
+    "/rpc",
+    Effect.gen(function*() {
+      const request = yield* HttpServerRequest.schemaBodyJson(Control.Request)
+      if (request._tag === "Dispatch" && !options.dispatch) {
+        return HttpServerResponse.text("Dispatch is off", { status: 403 })
+      }
+      const session = "session" in request ? request.session : undefined
+      if (session === undefined) {
+        return HttpServerResponse.text("This request needs a session", {
+          status: 400
+        })
+      }
+      const page = server.pageOf(session)
+      if (page === undefined) {
+        return HttpServerResponse.text(
+          "No controller for session " + session,
+          { status: 409 }
+        )
+      }
+      const value = yield* page.request(request).pipe(
+        Effect.match({
+          onFailure: (error) => ({ ok: false as const, error: error.message }),
+          onSuccess: (value) => ({ ok: true as const, value })
+        })
+      )
+      return yield* HttpServerResponse.json(value)
+    })
+  )
+
+  return { server, routes: Layer.mergeAll(log, control, watch, rpc) }
 }

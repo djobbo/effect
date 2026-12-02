@@ -757,6 +757,18 @@ export interface Root<out Model, in Msg, in Props = never> {
   /** Gives the root new props without remounting, as a parent does a child. */
   readonly setProps: (props: Props) => void
   /**
+   * Encodes the current Model of every instance, the way `prerender` does.
+   *
+   * **Details**
+   *
+   * Pass the result back to `mount` as `state` to resume the same tree in a
+   * later process. Instances whose Model or query Schemas hold a
+   * `Schema.Redacted`, and instances a provided Layer kept off the server,
+   * are deferred and built fresh. A path whose state does not decode is
+   * built fresh too, so the state must come from the same build.
+   */
+  readonly snapshot: Effect.Effect<State>
+  /**
    * Completes once every instance has adopted the server's nodes, at once
    * without hydration. Head sync and the router's announcements start with
    * the commit of the flush that finished adoption, which may still be
@@ -976,12 +988,78 @@ export const mount: <
     readonly query?: QueryOptions | undefined
     readonly head?: boolean | undefined
     readonly onEmit?: ((event: Events) => void) | undefined
+    /** State from `Root.snapshot` or `prerender` to resume the tree from. */
+    readonly state?: State | undefined
   }
 ) => Effect.Effect<
   Root<Model, Msg, Props>,
   never,
   R | RF | RP | HostOf<V> | Renderer | Scope.Scope
 > = runtime.mount as any
+
+/**
+ * One instance's state at a point in time, as a painted copy restores it.
+ *
+ * **Details**
+ *
+ * `model` is the encoded Model, `queries` the component's query results, and
+ * `props` the props the instance had. `Renderer.paint` passes each instance's
+ * path to the state function; a path with no state starts from `init`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 4.2.0
+ */
+export interface Recorded {
+  readonly model: unknown
+  readonly queries?: Component.Results | undefined
+  readonly props?: unknown
+}
+
+/**
+ * What a painted copy could not show from the recorded state.
+ *
+ * @stability unstable
+ * @category models
+ * @since 4.2.0
+ */
+export interface Painted {
+  /** Paths whose state was missing, so the copy started from `init`. */
+  readonly fellBack: ReadonlyArray<string>
+  /** Paths whose view shows a feature slot fallback because the copy built no Layer. */
+  readonly fallbacks: ReadonlyArray<string>
+  /** Paths with an element mount the copy skipped. */
+  readonly skipped: ReadonlyArray<string>
+}
+
+/**
+ * Mounts a frozen copy of a component tree from recorded state.
+ *
+ * **Details**
+ *
+ * The copy runs no Command, Subscription, query fetch or Layer build. Each
+ * instance adopts the `Recorded` its path returns, or starts from `init`.
+ * Events are ignored and the copy is closed with its Scope. Use it to render
+ * a historical state into another host, such as a chat message.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 4.2.0
+ */
+export const paint: <
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  V extends View.Elements,
+>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, V, any>,
+  props: Props,
+  container: unknown,
+  state: (path: string) => Recorded | undefined
+) => Effect.Effect<Painted, never, Renderer | Scope.Scope> = runtime.paint as any
 
 /**
  * Cache-wide options for the query cache a mount owns. The app never
