@@ -109,19 +109,26 @@ export class MigrationError extends Data.TaggedError("MigrationError")<{
  * statements differently from queries. Reads of the migrations table and the
  * migrations themselves are not transformed. It defaults to `identity`.
  *
+ * `transactional` overrides whether migrations run inside a transaction. It
+ * defaults to the dialect behavior, which is non-transactional for ClickHouse.
+ * Set it to `false` for a client that shares the SQLite or PostgreSQL dialect
+ * but cannot run transactions, such as Cloudflare D1.
+ *
  * @stability unstable
  * @category constructors
  * @since 4.0.0
  */
 export const make = <RD = never>({
   transformWrites = identity,
-  dumpSchema = () => Effect.void
+  dumpSchema = () => Effect.void,
+  transactional: transactionalOption
 }: {
   transformWrites?: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
   dumpSchema?: (
     path: string,
     migrationsTable: string
   ) => Effect.Effect<void, MigrationError, RD>
+  transactional?: boolean | undefined
 }) =>
 <R2 = never>({
   loader,
@@ -260,7 +267,7 @@ ORDER BY migration_id`,
     // === run
 
     // BEGIN is still experimental on clickhouse
-    const transactional = sql.onDialectOrElse({
+    const transactional = transactionalOption ?? sql.onDialectOrElse({
       clickhouse: () => false,
       orElse: () => true
     })
