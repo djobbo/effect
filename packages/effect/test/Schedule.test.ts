@@ -15,6 +15,32 @@ describe("Schedule", () => {
 
         assert.isFalse(completed)
       }))
+
+    it.effect("recurWhile repeats while the input matches", () =>
+      Effect.gen(function*() {
+        const values = ["pending", "pending", "done"]
+        let runs = 0
+        yield* Effect.sync(() => {
+          runs += 1
+          return values.shift()!
+        }).pipe(Effect.repeat(Schedule.recurWhile((status: string) => status === "pending")))
+
+        assert.strictEqual(runs, 3)
+        assert.deepStrictEqual(values, [])
+      }))
+
+    it.effect("recurUntil repeats until the input matches", () =>
+      Effect.gen(function*() {
+        const values = ["pending", "pending", "done"]
+        let runs = 0
+        yield* Effect.sync(() => {
+          runs += 1
+          return values.shift()!
+        }).pipe(Effect.repeat(Schedule.recurUntil((status: string) => status === "done")))
+
+        assert.strictEqual(runs, 3)
+        assert.deepStrictEqual(values, [])
+      }))
   })
 
   describe("combining", () => {

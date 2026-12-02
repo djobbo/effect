@@ -1553,6 +1553,68 @@ export {
 }
 
 /**
+ * Returns a schedule that recurs while the input matches the predicate.
+ *
+ * **When to use**
+ *
+ * Use when the repeated effect returns a value that decides whether it should
+ * run again. The schedule echoes the input, so the caller can inspect the last
+ * value after `Effect.repeat`.
+ *
+ * **Details**
+ *
+ * The predicate runs after each execution. Returning `true` repeats immediately;
+ * returning `false` completes the schedule with the last input as its output.
+ *
+ * **Example** (Repeating until a status changes)
+ *
+ * ```ts import.meta.vitest
+ * import { Effect, Schedule } from "effect"
+ * import { TestClock } from "effect/testing"
+ *
+ * const values = ["pending", "pending", "done"]
+ * const program = Effect.sync(() => values.shift()!).pipe(
+ *   Effect.repeat(Schedule.recurWhile((status: string) => status === "pending")),
+ *   Effect.as(values.length)
+ * )
+ *
+ * await Effect.runPromise(Effect.provide(program, TestClock.layer())) // => 0
+ * ```
+ *
+ * @see {@link recurUntil} for the inverted predicate
+ * @stability stable
+ * @category constructors
+ * @since 4.3.0
+ */
+export const recurWhile = <Input>(
+  predicate: (input: Input) => boolean
+): Schedule<Input, Input> => while_(identity_<Input>(), ({ input }) => predicate(input))
+
+/**
+ * Returns a schedule that recurs until the input matches the predicate.
+ *
+ * **When to use**
+ *
+ * Use when the repeated effect returns a value that marks the final run. The
+ * schedule echoes the input, so the caller can inspect the last value after
+ * `Effect.repeat`.
+ *
+ * **Details**
+ *
+ * The predicate runs after each execution. Returning `false` repeats
+ * immediately; returning `true` completes the schedule with the last input as
+ * its output.
+ *
+ * @see {@link recurWhile} for the inverted predicate
+ * @stability stable
+ * @category constructors
+ * @since 4.3.0
+ */
+export const recurUntil = <Input>(
+  predicate: (input: Input) => boolean
+): Schedule<Input, Input> => recurWhile((input) => !predicate(input))
+
+/**
  * Sets the input type of the provided schedule without altering its behavior.
  *
  * **When to use**
