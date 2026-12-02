@@ -26,4 +26,9 @@ describe("D1Client", () => {
       Effect.service(SqlClient.SqlClient).pipe(Effect.asVoid)
     )
   })
+
+  it("builds a concrete layer without a ConfigError", () => {
+    const layer = D1Client.layer({ db: {} as D1Client.D1ClientConfig["db"] })
+    expect(layer).type.toBe<Layer.Layer<D1Client.D1Client | SqlClient.SqlClient>>()
+  })
 })
